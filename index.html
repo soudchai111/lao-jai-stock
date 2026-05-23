@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Smart Inventory - Cloud Real-time Edition</title>
+    <!-- ດຶງ Library SheetJS ສຳລັບ Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <style>
+        body { font-family: 'Noto Sans Lao', sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1150px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h1 { color: #1a365d; text-align: center; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #718096; margin-bottom: 30px; }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: #fff; padding: 20px; border-radius: 8px; border-left: 5px solid #3182ce; box-shadow: 0 2px 4px rgba(0,0,0,0.02); background-color: #f7fafc; }
+        .card.warning-card { border-left-color: #dd6b20; }
+        .card h3 { margin: 0 0 10px 0; color: #4a5568; font-size: 14px; }
+        .card .value { font-size: 24px; font-weight: bold; color: #2d3748; }
+        .action-bar { background: #edf2f7; padding: 20px; border-radius: 8px; margin-bottom: 25px; }
+        .form-group { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px; }
+        input, select { padding: 12px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 15px; background-color: white; }
+        .flex-main { flex: 2; min-width: 200px; }
+        .flex-sub { flex: 1; min-width: 120px; }
+        button { color: white; border: none; padding: 12px 25px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: bold; transition: 0.2s; }
+        button.btn-primary { background-color: #3182ce; }
+        button.btn-primary:hover { background-color: #2b6cb0; }
+        button.btn-excel { background-color: #27ae60; }
+        button.btn-excel:hover { background-color: #1e8449; }
+        .btn-action { padding: 6px 12px; font-size: 13px; border-radius: 4px; margin-right: 5px; }
+        .btn-sell { background-color: #ff9f43; }
+        .btn-sell:hover { background-color: #ee5253; }
+        .btn-delete { background-color: #ee5253; }
+        .btn-delete:hover { background-color: #c53030; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background-color: #2d3748; color: white; }
+        tr:hover { background-color: #f8fafc; }
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; display: inline-block; }
+        .normal { background-color: #c6f6d5; color: #22543d; }
+        .out-of-stock { background-color: #fed7d7; color: #9b2c2c; }
+        .warning { background-color: #feebc8; color: #744210; }
+        
+        /* ໂຕໂຫຼດເວລາລໍຖ້າຂໍ້ມູນ Cloud */
+        .loading { text-align: center; padding: 20px; font-size: 18px; color: #4a5568; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏢 Enterprise Smart Inventory (Cloud)</h1>
+    <div class="subtitle">ລະບົບຄຸ້ມຄອງສາງສິນຄ້າ Real-time ຜ່ານຖານຂໍ້ມູນອອນລາຍ Cloud Database</div>
+
+    <!-- Dashboard -->
+    <div class="dashboard-grid">
+        <div class="card">
+            <h3>ລາຍການສິນຄ້າທັງໝົດ</h3>
+            <div class="value" id="totalItems">0</div>
+        </div>
+        <div class="card">
+            <h3>ຈຳນວນຊິ້ນສິນຄ້າລວມ</h3>
+            <div class="value" id="totalQty">0</div>
+        </div>
+        <div class="card warning-card">
+            <h3>ສິນຄ້າທີ່ສະຕັອກຕໍ່າ (ຄວນສັ່ງເພີ່ມ)</h3>
+            <div class="value" id="totalWarnings">0</div>
+        </div>
+    </div>
+
+    <div class="action-bar">
+        <!-- ຟອມເພີ່ມສິນຄ້າ -->
+        <div class="form-group">
+            <input type="text" id="productName" class="flex-main" placeholder="ຊື່ສິນຄ້າ (Product Name)">
+            <input type="number" id="productPrice" class="flex-sub" placeholder="ລາຄາ/ຊິ້ນ (ກີບ)">
+            <input type="number" id="productQty" class="flex-sub" placeholder="ຈຳນວນສະຕັອກ">
+            <select id="productCategory" class="flex-sub">
+                <option value="ເຄື່ອງອີເລັກໂທຣນິກ"># ເຄື່ອງອີເລັກໂທຣນິກ</option>
+                <option value="ເຄື່ອງນຸ່ງຫົ່ມ"># ເຄື່ອງນຸ່ງຫົ່ມ</option>
+                <option value="ອາຫານ ແລະ ເຄື່ອງດື່ມ">ອາຫານ ແລະ ເຄື່ອງດື່ມ</option>
+            </select>
+            <button class="btn-primary" onclick="addProduct()">+ ເພີ່ມເຂົ້າສາງ Cloud</button>
+        </div>
+
+        <!-- ໂຊນຄົ້ນຫາ ແລະ ປຸ່ມ Export Excel -->
+        <div class="form-group" style="margin-bottom: 0; align-items: center;">
+            <input type="text" id="searchBar" onkeyup="searchProduct()" placeholder="🔍 ພິມຊື່ສິນຄ້າເພື່ອຄົ້ນຫາໃນສາງ..." style="flex: 3;">
+            <button class="btn-excel" onclick="exportToExcel()">📊 Export to Excel</button>
+        </div>
+    </div>
+
+    <!-- ຕາຕະລາງສະແດງຜົນ -->
+    <table>
+        <thead>
+            <tr>
+                <th>ຊື່ສິນຄ້າ</th>
+                <th>ໝວດໝູ່</th>
+                <th>ລາຄາ/ຊິ້ນ</th>
+                <th>ຈຳນວນໃນສາງ</th>
+                <th>ການວິເຄາະສະຕັອກ</th>
+                <th>ການຈັດການ</th>
+            </tr>
+        </thead>
+        <tbody id="inventoryTable">
+            <tr><td colspan="6" class="loading">⏳ ກຳລັງເຊື່ອມຕໍ່ຖານຂໍ້ມູນ Cloud Real-time...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- ສ່ວນການດຶງ Firebase SDK ມາໃຊ້ງານ -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    // ⚠️ ແທນຄ່າ firebaseConfig ຂອງເຈົ້າໃສ່ບ່ອນນີ້ ⚠️
+    const firebaseConfig = {
+  apiKey: "AIzaSyARqgMd9iPQTDBjwYcbjg0dAdw8Ldjk4pw",
+  authDomain: "smart-stock-8bfcc.firebaseapp.com",
+  databaseURL: "https://smart-stock-8bfcc-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "smart-stock-8bfcc",
+  storageBucket: "smart-stock-8bfcc.firebasestorage.app",
+  messagingSenderId: "677038049693",
+  appId: "1:677038049693:web:34177930844e35b89e0774",
+  measurementId: "G-VZ7NEJ3K1C"
+};
+
+    // ເລີ່ມຕົ້ນເຊື່ອມຕໍ່ Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const dbRef = ref(db, 'products');
+
+    let inventory = [];
+
+    // 📥 ດຶງຂໍ້ມູນ ແລະ ຕິດຕາມຄວາມປ່ຽນແປງແບບ Real-time ຈາກ Cloud
+    onValue(dbRef, (snapshot) => {
+        const data = snapshot.val();
+        inventory = [];
+        if (data) {
+            // ແປງຂໍ້ມູນຮູບແບບ Object ຂອງ Firebase ໃຫ້ເປັນ Array ເພື່ອງ່າຍຕໍ່ການໃຊ້ງານ
+            for (let id in data) {
+                inventory.push({ firebaseId: id, ...data[id] });
+            }
+        }
+        renderTable(inventory);
+    });
+
+    // 📤 ຟັງກ໌ຊັນເພີ່ມສິນຄ້າໄປ Cloud
+    window.addProduct = function() {
+        const name = document.getElementById('productName').value.trim();
+        const price = parseFloat(document.getElementById('productPrice').value);
+        const qty = parseInt(document.getElementById('productQty').value);
+        const category = document.getElementById('productCategory').value;
+
+        if (!name || isNaN(price) || isNaN(qty) || qty < 0 || price < 0) {
+            alert('ກະລຸນາກອກຂໍ້ມູນໃຫ້ຄົບຖ້ວນ ແລະ ຖືກຕ້ອງ!');
+            return;
+        }
+
+        // ສົ່ງຂໍ້ມູນຂຶ້ນ Firebase ລະບົບຈະສ້າງ ID ໃຫ້ອັດຕະໂນມັດ
+        push(dbRef, {
+            name: name,
+            price: price,
+            qty: qty,
+            category: category
+        }).then(() => {
+            document.getElementById('productName').value = '';
+            document.getElementById('productPrice').value = '';
+            document.getElementById('productQty').value = '';
+        }).catch(err => alert("ເກີດຂໍ້ຜິດພາດໃນການບັນທຶກ: " + err));
+    }
+
+    // 📉 ຟັງກ໌ຊັນຕັດສະຕັອກ (ຂາຍອອກ) ຜ່ານ Cloud
+    window.sellProduct = function(firebaseId) {
+        const product = inventory.find(item => item.firebaseId === firebaseId);
+        
+        if (product.qty === 0) {
+            alert('ສິນຄ້ານີ້ໝົດສະຕັອກແລ້ວ!');
+            return;
+        }
+
+        const sellQtyInput = prompt(`ພິມຈຳນວນ "${product.name}" ທີ່ຕ້ອງການຕັດອອກ (ປັດຈຸບັນມີ ${product.qty} ຊິ້ນ):`);
+        const sellQty = parseInt(sellQtyInput);
+
+        if (isNaN(sellQty) || sellQty <= 0) {
+            alert('ກະລຸນາປ້ອນຈຳນວນທີ່ຖືກຕ້ອງ!');
+            return;
+        }
+
+        if (sellQty > product.qty) {
+            alert('ຜິດພາດ: ຈຳນວນທີ່ຕັດອອກ ຫຼາຍກວ່າສິນຄ້າທີ່ມີຢູ່ໃນສາງ!');
+            return;
+        }
+
+        // ອັບເດດສະເພາະຄ່າ ຈຳນວນ (qty) ໄປທີ່ Cloud ໂດຍອ້າງອີງ Firebase ID
+        const productRef = ref(db, 'products/' + firebaseId);
+        update(productRef, {
+            qty: product.qty - sellQty
+        });
+    }
+
+    // ❌ ຟັງກ໌ຊັນລຶບສິນຄ້າອອກຈາກ Cloud
+    window.deleteProduct = function(firebaseId) {
+        if(confirm('ເຈົ້າແນ່ໃຈບໍ່ວ່າຈະລຶບສິນຄ້ານີ້ອອກຈາກຖານຂໍ້ມູນອອນລາຍ?')) {
+            const productRef = ref(db, 'products/' + firebaseId);
+            remove(productRef);
+        }
+    }
+
+    // 🎨 ຟັງກ໌ຊັນແຕ້ມຕາຕະລາງ
+    function renderTable(dataData) {
+        const tableBody = document.getElementById('inventoryTable');
+        tableBody.innerHTML = '';
+
+        if(dataData.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#aaa;">📦 ບໍ່ມີຂໍ້ມູນສິນຄ້າໃນສາງ Cloud</td></tr>`;
+            updateDashboard(0, 0, 0);
+            return;
+        }
+
+        let totalItems = dataData.length;
+        let totalQty = 0;
+        let totalWarnings = 0;
+
+        dataData.forEach(item => {
+            totalQty += item.qty;
+            
+            let statusHTML = '';
+            if (item.qty === 0) {
+                statusHTML = '<span class="status-badge out-of-stock">❌ ສິນຄ້າໝົດ!</span>';
+                totalWarnings++;
+            } else if (item.qty <= 10) {
+                statusHTML = '<span class="status-badge warning">⚠️ ສະຕັອກຕໍ່າ</span>';
+                totalWarnings++;
+            } else {
+                statusHTML = '<span class="status-badge normal">✓ ປົກກະຕິ</span>';
+            }
+
+            const row = `
+                <tr>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${item.category}</td>
+                    <td>${item.price.toLocaleString()} ກີບ</td>
+                    <td>${item.qty}</td>
+                    <td>${statusHTML}</td>
+                    <td>
+                        <button class="btn-action btn-sell" onclick="sellProduct('${item.firebaseId}')">📉 ຕັດສະຕັອກ</button>
+                        <button class="btn-action btn-delete" onclick="deleteProduct('${item.firebaseId}')">ລຶບ</button>
+                    </td>
+                </tr>
+            `;
+            tableBody.innerHTML += row;
+        });
+
+        updateDashboard(totalItems, totalQty, totalWarnings);
+    }
+
+    function updateDashboard(items, qty, warnings) {
+        document.getElementById('totalItems').innerText = items;
+        document.getElementById('totalQty').innerText = qty;
+        document.getElementById('totalWarnings').innerText = warnings;
+    }
+
+    // 🔍 ຄົ້ນຫາສິນຄ້າ
+    window.searchProduct = function() {
+        const searchText = document.getElementById('searchBar').value.toLowerCase();
+        const filteredData = inventory.filter(item => {
+            return item.name.toLowerCase().includes(searchText) || item.category.toLowerCase().includes(searchText);
+        });
+        renderTable(filteredData);
+    }
+
+    // 📊 ດຶງຂໍ້ມູນອອກເປັນ Excel
+    window.exportToExcel = function() {
+        if(inventory.length === 0) {
+            alert('ບໍ່ມີຂໍ້ມູນໃນສາງທີ່ຈະ Export!');
+            return;
+        }
+
+        const excelData = inventory.map(item => ({
+            "ຊື່ສິນຄ້າ": item.name,
+            "ໝວດໝູ່": item.category,
+            "ລາຄາຕໍ່ຊິ້ນ (ກີບ)": item.price,
+            "ຈຳນວນໃນສາງ": item.qty,
+            "ມູນຄ່າລວມ (ກີບ)": item.price * item.qty,
+            "ສະຖານະ": item.qty === 0 ? "สินค้าหมด" : (item.qty <= 10 ? "สะต็อกต่ำ" : "ปกติ")
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(excelData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Cloud_Inventory");
+        XLSX.writeFile(workbook, "ລາຍງານສະຕັອກອອນລາຍ_" + new Date().toLocaleDateString() + ".xlsx");
+    }
+</script>
+
+</body>
+</html>
